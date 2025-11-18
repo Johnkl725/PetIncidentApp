@@ -346,3 +346,281 @@ exports.getMyIncidents = async (req, res) => {
     });
   }
 };
+
+/**
+ * @desc    Get lost pets (animales perdidos)
+ * @route   GET /api/incidents/lost-pets
+ * @access  Public
+ */
+exports.getLostPets = async (req, res) => {
+  try {
+    const { 
+      petName, 
+      petType, 
+      breed,
+      page = 1, 
+      limit = 20,
+      sortBy = 'createdAt',
+      order = 'desc'
+    } = req.query;
+
+    // Build query - solo animales perdidos activos
+    const query = {
+      incidentType: 'lost',
+      status: 'active'
+    };
+
+    // Filtro por nombre (case-insensitive, búsqueda parcial)
+    if (petName) {
+      query.petName = { $regex: petName, $options: 'i' };
+    }
+
+    if (petType) query.petType = petType;
+    if (breed) query.breed = { $regex: breed, $options: 'i' };
+
+    // Pagination
+    const skip = (page - 1) * limit;
+    const sortOrder = order === 'desc' ? -1 : 1;
+
+    const lostPets = await Incident.find(query)
+      .populate('user', 'fullName phone photoURL')
+      .sort({ [sortBy]: sortOrder })
+      .skip(skip)
+      .limit(parseInt(limit));
+
+    const total = await Incident.countDocuments(query);
+
+    res.status(200).json({
+      status: 'success',
+      data: {
+        lostPets,
+        pagination: {
+          total,
+          page: parseInt(page),
+          pages: Math.ceil(total / limit),
+          limit: parseInt(limit)
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Get lost pets error:', error);
+    res.status(500).json({
+      status: 'error',
+      message: error.message || 'Error fetching lost pets'
+    });
+  }
+};
+
+/**
+ * @desc    Get lost pets nearby (animales perdidos cerca de mí)
+ * @route   GET /api/incidents/lost-pets/nearby
+ * @access  Public
+ */
+exports.getLostPetsNearby = async (req, res) => {
+  try {
+    const { 
+      latitude, 
+      longitude, 
+      radius = 10, 
+      petName,
+      petType 
+    } = req.query;
+
+    if (!latitude || !longitude) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Latitude and longitude are required'
+      });
+    }
+
+    const lat = parseFloat(latitude);
+    const lng = parseFloat(longitude);
+    const radiusInMeters = parseFloat(radius) * 1000;
+
+    // Query geoespacial
+    const query = {
+      incidentType: 'lost',
+      status: 'active',
+      location: {
+        $near: {
+          $geometry: {
+            type: 'Point',
+            coordinates: [lng, lat]
+          },
+          $maxDistance: radiusInMeters
+        }
+      }
+    };
+
+    // Filtros adicionales
+    if (petName) query.petName = { $regex: petName, $options: 'i' };
+    if (petType) query.petType = petType;
+
+    const lostPets = await Incident.find(query)
+      .populate('user', 'fullName phone photoURL')
+      .limit(50);
+
+    // Calcular distancia
+    const lostPetsWithDistance = lostPets.map(pet => {
+      const distance = pet.calculateDistance(lat, lng);
+      return {
+        ...pet.toObject(),
+        distance: parseFloat(distance.toFixed(2)) // km
+      };
+    });
+
+    res.status(200).json({
+      status: 'success',
+      data: {
+        lostPets: lostPetsWithDistance,
+        count: lostPetsWithDistance.length,
+        searchRadius: parseFloat(radius)
+      }
+    });
+  } catch (error) {
+    console.error('Get lost pets nearby error:', error);
+    res.status(500).json({
+      status: 'error',
+      message: error.message || 'Error fetching nearby lost pets'
+    });
+  }
+};
+
+/**
+ * @desc    Get pets for adoption (animales en adopción)
+ * @route   GET /api/incidents/adoption-pets
+ * @access  Public
+ */
+exports.getAdoptionPets = async (req, res) => {
+  try {
+    const { 
+      petName, 
+      petType, 
+      breed,
+      page = 1, 
+      limit = 20,
+      sortBy = 'createdAt',
+      order = 'desc'
+    } = req.query;
+
+    // Build query - solo animales en adopción activos
+    const query = {
+      incidentType: 'adoption',
+      status: 'active'
+    };
+
+    // Filtro por nombre
+    if (petName) {
+      query.petName = { $regex: petName, $options: 'i' };
+    }
+
+    if (petType) query.petType = petType;
+    if (breed) query.breed = { $regex: breed, $options: 'i' };
+
+    // Pagination
+    const skip = (page - 1) * limit;
+    const sortOrder = order === 'desc' ? -1 : 1;
+
+    const adoptionPets = await Incident.find(query)
+      .populate('user', 'fullName phone photoURL')
+      .sort({ [sortBy]: sortOrder })
+      .skip(skip)
+      .limit(parseInt(limit));
+
+    const total = await Incident.countDocuments(query);
+
+    res.status(200).json({
+      status: 'success',
+      data: {
+        adoptionPets,
+        pagination: {
+          total,
+          page: parseInt(page),
+          pages: Math.ceil(total / limit),
+          limit: parseInt(limit)
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Get adoption pets error:', error);
+    res.status(500).json({
+      status: 'error',
+      message: error.message || 'Error fetching adoption pets'
+    });
+  }
+};
+
+/**
+ * @desc    Get adoption pets nearby (animales en adopción cerca de mí)
+ * @route   GET /api/incidents/adoption-pets/nearby
+ * @access  Public
+ */
+exports.getAdoptionPetsNearby = async (req, res) => {
+  try {
+    const { 
+      latitude, 
+      longitude, 
+      radius = 10, 
+      petName,
+      petType 
+    } = req.query;
+
+    if (!latitude || !longitude) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Latitude and longitude are required'
+      });
+    }
+
+    const lat = parseFloat(latitude);
+    const lng = parseFloat(longitude);
+    const radiusInMeters = parseFloat(radius) * 1000;
+
+    // Query geoespacial
+    const query = {
+      incidentType: 'adoption',
+      status: 'active',
+      location: {
+        $near: {
+          $geometry: {
+            type: 'Point',
+            coordinates: [lng, lat]
+          },
+          $maxDistance: radiusInMeters
+        }
+      }
+    };
+
+    // Filtros adicionales
+    if (petName) query.petName = { $regex: petName, $options: 'i' };
+    if (petType) query.petType = petType;
+
+    const adoptionPets = await Incident.find(query)
+      .populate('user', 'fullName phone photoURL')
+      .limit(50);
+
+    // Calcular distancia
+    const adoptionPetsWithDistance = adoptionPets.map(pet => {
+      const distance = pet.calculateDistance(lat, lng);
+      return {
+        ...pet.toObject(),
+        distance: parseFloat(distance.toFixed(2)) // km
+      };
+    });
+
+    res.status(200).json({
+      status: 'success',
+      data: {
+        adoptionPets: adoptionPetsWithDistance,
+        count: adoptionPetsWithDistance.length,
+        searchRadius: parseFloat(radius)
+      }
+    });
+  } catch (error) {
+    console.error('Get adoption pets nearby error:', error);
+    res.status(500).json({
+      status: 'error',
+      message: error.message || 'Error fetching nearby adoption pets'
+    });
+  }
+};

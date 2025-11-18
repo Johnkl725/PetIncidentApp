@@ -7,7 +7,11 @@ const {
   getIncidentById,
   updateIncident,
   deleteIncident,
-  getMyIncidents
+  getMyIncidents,
+  getLostPets,
+  getLostPetsNearby,
+  getAdoptionPets,
+  getAdoptionPetsNearby
 } = require('../controllers/incident.controller');
 const { protect } = require('../middleware/auth.middleware');
 const { validate } = require('../middleware/validation.middleware');
@@ -27,14 +31,31 @@ const incidentValidation = [
   body('contactEmail').isEmail().withMessage('Valid contact email is required')
 ];
 
-// Public routes
-router.get('/', getAllIncidents);
+// Public routes - El orden es CRÍTICO en Express
+// Las rutas específicas DEBEN ir ANTES de las rutas con parámetros dinámicos
+
+// Lost pets routes (animales perdidos)
+router.get('/lost-pets/nearby', getLostPetsNearby);
+router.get('/lost-pets', getLostPets);
+
+// Adoption pets routes (animales en adopción)
+router.get('/adoption-pets/nearby', getAdoptionPetsNearby);
+router.get('/adoption-pets', getAdoptionPets);
+
+// User's incidents (protected)
+router.get('/user/my-incidents', protect, getMyIncidents);
+
+// General nearby search
 router.get('/nearby', getNearbyIncidents);
+
+// List all incidents
+router.get('/', getAllIncidents);
+
+// Get single incident by ID - DEBE IR AL FINAL de los GET
 router.get('/:id', getIncidentById);
 
-// Protected routes
+// Protected routes (POST, PUT, DELETE)
 router.post('/', protect, incidentValidation, validate, createIncident);
-router.get('/user/my-incidents', protect, getMyIncidents);
 router.put('/:id', protect, updateIncident);
 router.delete('/:id', protect, deleteIncident);
 

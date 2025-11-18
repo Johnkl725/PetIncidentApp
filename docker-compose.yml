@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  # Backend API Service (Desarrollo)
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    container_name: pet-incident-backend-dev
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=development
+      - PORT=5000
+      - MONGODB_URI=mongodb+srv://user21:fortunato12@cluster0.jlud7tm.mongodb.net/pet-incident-app?retryWrites=true&w=majority&appName=Cluster0
+      - JWT_SECRET=dev-secret-key-change-in-production
+      - JWT_EXPIRE=7d
+      - CORS_ORIGIN=*
+    volumes:
+      # Hot reload: monta el código fuente
+      - ./backend/src:/usr/src/app/src
+      - ./backend/package.json:/usr/src/app/package.json
+      - ./backend/.env:/usr/src/app/.env
+      # Evita sobrescribir node_modules del contenedor
+      - backend-node-modules:/usr/src/app/node_modules
+    networks:
+      - pet-network
+    command: npm run dev
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:5000/api/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  backend-node-modules:
+
+networks:
+  pet-network:
+    driver: bridge
